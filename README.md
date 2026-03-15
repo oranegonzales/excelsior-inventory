@@ -33,9 +33,6 @@ Database connectivity with SQL Server
 4. Run the application
 
 ## Future Improvements
-
-Add user authentication  
-Add reporting and analytics  
 Improve interface design  
 
 ## Author
