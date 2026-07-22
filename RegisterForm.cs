@@ -23,6 +23,12 @@ namespace excelsiorinventory
                 return;
             }
 
+            if (password.Length < 12)
+            {
+                MessageBox.Show("Use a password containing at least 12 characters.", "Registration Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
             if (db.RegisterUser(username, password))
             {
                 MessageBox.Show("Registration successful! You may now login.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
