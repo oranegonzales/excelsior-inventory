@@ -2,6 +2,7 @@
 using System.Data;
 using System.Windows.Forms;
 using System.IO;
+using System.Globalization;
 
 namespace excelsiorinventory
 {
@@ -79,8 +80,10 @@ namespace excelsiorinventory
             try
             {
                 string productName = txtProductName.Text.Trim();
-                int quantity = int.Parse(txtQuantity.Text.Trim());
-                decimal price = decimal.Parse(txtPrice.Text.Trim());
+                int quantity;
+                decimal price;
+                if (!TryReadInventoryValues(productName, out quantity, out price))
+                    return;
 
                 db.AddInventoryItem(productName, quantity, price);
                 if (loggingEnabled)
@@ -107,8 +110,10 @@ namespace excelsiorinventory
             {
                 int itemId = Convert.ToInt32(dgvInventory.SelectedRows[0].Cells["ItemID"].Value);
                 string productName = txtProductName.Text.Trim();
-                int quantity = int.Parse(txtQuantity.Text.Trim());
-                decimal price = decimal.Parse(txtPrice.Text.Trim());
+                int quantity;
+                decimal price;
+                if (!TryReadInventoryValues(productName, out quantity, out price))
+                    return;
 
                 db.UpdateInventoryItem(itemId, productName, quantity, price);
                 if (loggingEnabled)
@@ -274,7 +279,7 @@ namespace excelsiorinventory
                 {
                     for (int i = 0; i < dt.Columns.Count; i++)
                     {
-                        writer.Write(row[i].ToString());
+                        writer.Write(EscapeCsv(Convert.ToString(row[i], CultureInfo.CurrentCulture)));
                         if (i < dt.Columns.Count - 1) writer.Write(",");
                     }
                     writer.WriteLine();
@@ -303,6 +308,44 @@ namespace excelsiorinventory
                     writer.WriteLine();
                 }
             }
+        }
+
+        private static string EscapeCsv(string value)
+        {
+            string text = value ?? string.Empty;
+            if (text.IndexOfAny(new[] { ',', '"', '\r', '\n' }) < 0)
+                return text;
+
+            return "\"" + text.Replace("\"", "\"\"") + "\"";
+        }
+
+        private bool TryReadInventoryValues(string productName, out int quantity, out decimal price)
+        {
+            quantity = 0;
+            price = 0m;
+
+            if (string.IsNullOrWhiteSpace(productName) || productName.Length > 200)
+            {
+                MessageBox.Show("Product name is required and must be 200 characters or fewer.");
+                return false;
+            }
+
+            if (!int.TryParse(txtQuantity.Text.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out quantity)
+                || quantity < 0)
+            {
+                MessageBox.Show("Quantity must be a whole number of zero or greater.");
+                return false;
+            }
+
+            if (!decimal.TryParse(txtPrice.Text.Trim(), NumberStyles.Number, CultureInfo.CurrentCulture, out price)
+                || price < 0m)
+            {
+                MessageBox.Show("Price must be a number of zero or greater.");
+                return false;
+            }
+
+            price = Math.Round(price, 2, MidpointRounding.AwayFromZero);
+            return true;
         }
 
         
