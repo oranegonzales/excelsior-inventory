@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
 
@@ -6,238 +7,291 @@ namespace excelsiorinventory
 {
     public class DBHelper
     {
-        // sql connection string
-        private readonly string connectionString =
-            @"Data Source=.\SQLEXPRESS;Initial Catalog=ExcelsiorTechDB;Integrated Security=True";
+        private readonly string connectionString;
+
+        public DBHelper()
+        {
+            ConnectionStringSettings settings =
+                ConfigurationManager.ConnectionStrings["ExcelsiorTechDB"];
+
+            if (settings == null || string.IsNullOrWhiteSpace(settings.ConnectionString))
+            {
+                throw new ConfigurationErrorsException(
+                    "Missing the ExcelsiorTechDB connection string in App.config.");
+            }
+
+            connectionString = settings.ConnectionString;
+        }
 
         public SqlConnection GetConnection()
         {
             return new SqlConnection(connectionString);
         }
 
-        // INVENTORY
-
-        // Adds a new item to inventory
         public void AddInventoryItem(string productName, int quantity, decimal price)
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "INSERT INTO Inventory (ProductName, Quantity, Price) VALUES (@name, @qty, @price)",
+                conn))
             {
+                cmd.Parameters.Add("@name", SqlDbType.NVarChar, 200).Value = productName;
+                cmd.Parameters.Add("@qty", SqlDbType.Int).Value = quantity;
+                SqlParameter priceParameter = cmd.Parameters.Add("@price", SqlDbType.Decimal);
+                priceParameter.Precision = 18;
+                priceParameter.Scale = 2;
+                priceParameter.Value = price;
                 conn.Open();
-                string sql = "INSERT INTO Inventory (ProductName, Quantity, Price) VALUES (@name, @qty, @price)";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@name", productName);
-                    cmd.Parameters.AddWithValue("@qty", quantity);
-                    cmd.Parameters.AddWithValue("@price", price);
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.ExecuteNonQuery();
             }
         }
 
-        // Retrieves all inventory items
         public DataTable GetInventory()
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlDataAdapter adapter = new SqlDataAdapter(
+                "SELECT ItemID, ProductName, Quantity, Price FROM Inventory ORDER BY ProductName",
+                conn))
             {
-                conn.Open();
-                string sql = "SELECT ItemID, ProductName, Quantity, Price FROM Inventory";
-                using (SqlDataAdapter da = new SqlDataAdapter(sql, conn))
-                {
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-                    return dt;
-                }
+                DataTable table = new DataTable();
+                adapter.Fill(table);
+                return table;
             }
         }
 
-        // Updates an existing inventory item
         public void UpdateInventoryItem(int itemId, string productName, int quantity, decimal price)
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE Inventory SET ProductName=@name, Quantity=@qty, Price=@price WHERE ItemID=@id",
+                conn))
             {
+                cmd.Parameters.Add("@name", SqlDbType.NVarChar, 200).Value = productName;
+                cmd.Parameters.Add("@qty", SqlDbType.Int).Value = quantity;
+                SqlParameter priceParameter = cmd.Parameters.Add("@price", SqlDbType.Decimal);
+                priceParameter.Precision = 18;
+                priceParameter.Scale = 2;
+                priceParameter.Value = price;
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = itemId;
                 conn.Open();
-                string sql = "UPDATE Inventory SET ProductName=@name, Quantity=@qty, Price=@price WHERE ItemID=@id";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@name", productName);
-                    cmd.Parameters.AddWithValue("@qty", quantity);
-                    cmd.Parameters.AddWithValue("@price", price);
-                    cmd.Parameters.AddWithValue("@id", itemId);
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.ExecuteNonQuery();
             }
         }
 
-        // Deletes an inventory item
         public void DeleteInventoryItem(int itemId)
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "DELETE FROM Inventory WHERE ItemID=@id",
+                conn))
             {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = itemId;
                 conn.Open();
-                string sql = "DELETE FROM Inventory WHERE ItemID=@id";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@id", itemId);
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.ExecuteNonQuery();
             }
         }
 
-        // LOGS
-
-        // Logs an action
         public void LogAction(string username, string action, string productName, string role)
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "INSERT INTO Logs (Username, Action, ProductName, Role) VALUES (@username, @action, @product, @role)",
+                conn))
             {
+                cmd.Parameters.Add("@username", SqlDbType.NVarChar, 100).Value = username;
+                cmd.Parameters.Add("@action", SqlDbType.NVarChar, 100).Value = action;
+                cmd.Parameters.Add("@product", SqlDbType.NVarChar, 200).Value =
+                    (object)productName ?? DBNull.Value;
+                cmd.Parameters.Add("@role", SqlDbType.NVarChar, 32).Value = role;
                 conn.Open();
-                string sql = "INSERT INTO logs (Username, Action, ProductName, Role) VALUES (@username, @action, @product, @role)";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@username", username);
-                    cmd.Parameters.AddWithValue("@action", action);
-                    cmd.Parameters.AddWithValue("@product", (object)productName ?? DBNull.Value);
-                    cmd.Parameters.AddWithValue("@role", role);
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.ExecuteNonQuery();
             }
         }
 
-        // Gets all logs
         public DataTable GetLogs()
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlDataAdapter adapter = new SqlDataAdapter(
+                "SELECT LogId, Username, Action, ProductName, Role, Timestamp FROM Logs ORDER BY Timestamp DESC",
+                conn))
             {
-                conn.Open();
-                string sql = "SELECT LogId, Username, Action, ProductName, Role, Timestamp FROM logs ORDER BY Timestamp DESC";
-                using (SqlDataAdapter da = new SqlDataAdapter(sql, conn))
-                {
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-                    return dt;
-                }
+                DataTable table = new DataTable();
+                adapter.Fill(table);
+                return table;
             }
         }
 
-        // Clears all logs
         public void ClearAllLogs()
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand("DELETE FROM Logs", conn))
             {
                 conn.Open();
-                string sql = "DELETE FROM logs";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.ExecuteNonQuery();
             }
         }
 
-        // USERS
-
-        // Registers a new user (default role user unless specified)
         public bool RegisterUser(string username, string password, string role = "user")
         {
+            string normalizedRole = NormalizeRole(role);
+            string passwordHash = PasswordSecurity.HashPassword(password);
+
             using (SqlConnection conn = GetConnection())
             {
                 conn.Open();
-                string checkSql = "SELECT COUNT(*) FROM Users WHERE Username=@username";
-                using (SqlCommand checkCmd = new SqlCommand(checkSql, conn))
+                using (SqlTransaction transaction = conn.BeginTransaction(IsolationLevel.Serializable))
                 {
-                    checkCmd.Parameters.AddWithValue("@username", username);
-                    int count = (int)checkCmd.ExecuteScalar();
-                    if (count > 0) return false;
-                }
-                string sql = "INSERT INTO Users (Username, Password, Role) VALUES (@username, @password, @role)";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@username", username);
-                    cmd.Parameters.AddWithValue("@password", password);
-                    cmd.Parameters.AddWithValue("@role", role);
-                    int rows = cmd.ExecuteNonQuery();
-                    return rows > 0;
+                    using (SqlCommand check = new SqlCommand(
+                        "SELECT COUNT(*) FROM Users WITH (UPDLOCK, HOLDLOCK) WHERE Username=@username",
+                        conn,
+                        transaction))
+                    {
+                        check.Parameters.Add("@username", SqlDbType.NVarChar, 100).Value = username;
+                        if (Convert.ToInt32(check.ExecuteScalar()) > 0)
+                        {
+                            transaction.Rollback();
+                            return false;
+                        }
+                    }
+
+                    int userCount;
+                    using (SqlCommand count = new SqlCommand(
+                        "SELECT COUNT(*) FROM Users WITH (UPDLOCK, HOLDLOCK)",
+                        conn,
+                        transaction))
+                    {
+                        userCount = Convert.ToInt32(count.ExecuteScalar());
+                    }
+
+                    string assignedRole = userCount == 0 ? "superadmin" : normalizedRole;
+                    using (SqlCommand insert = new SqlCommand(
+                        "INSERT INTO Users (Username, Password, Role) VALUES (@username, @password, @role)",
+                        conn,
+                        transaction))
+                    {
+                        insert.Parameters.Add("@username", SqlDbType.NVarChar, 100).Value = username;
+                        insert.Parameters.Add("@password", SqlDbType.NVarChar, 512).Value = passwordHash;
+                        insert.Parameters.Add("@role", SqlDbType.NVarChar, 32).Value = assignedRole;
+                        insert.ExecuteNonQuery();
+                    }
+
+                    transaction.Commit();
+                    return true;
                 }
             }
         }
 
-        // Checks user credentials and returns role if successful, else null
         public string LoginUser(string username, string password)
         {
+            string storedPassword = null;
+            string role = null;
+
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT Password, Role FROM Users WHERE Username=@username",
+                conn))
             {
+                cmd.Parameters.Add("@username", SqlDbType.NVarChar, 100).Value = username;
                 conn.Open();
-                string sql = "SELECT Role FROM Users WHERE Username=@username AND Password=@password";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                using (SqlDataReader reader = cmd.ExecuteReader(CommandBehavior.SingleRow))
                 {
-                    cmd.Parameters.AddWithValue("@username", username);
-                    cmd.Parameters.AddWithValue("@password", password);
-                    object role = cmd.ExecuteScalar();
-                    return role?.ToString();
+                    if (reader.Read())
+                    {
+                        storedPassword = reader.GetString(0);
+                        role = reader.GetString(1);
+                    }
                 }
+
+                if (!PasswordSecurity.VerifyPassword(password, storedPassword))
+                {
+                    return null;
+                }
+
+                if (!PasswordSecurity.IsPasswordHash(storedPassword))
+                {
+                    using (SqlCommand upgrade = new SqlCommand(
+                        "UPDATE Users SET Password=@password WHERE Username=@username",
+                        conn))
+                    {
+                        upgrade.Parameters.Add("@password", SqlDbType.NVarChar, 512).Value =
+                            PasswordSecurity.HashPassword(password);
+                        upgrade.Parameters.Add("@username", SqlDbType.NVarChar, 100).Value = username;
+                        upgrade.ExecuteNonQuery();
+                    }
+                }
+
+                return role;
             }
         }
 
-        // Returns all users (for manage users grid)
         public DataTable GetAllUsers()
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlDataAdapter adapter = new SqlDataAdapter(
+                "SELECT UserID, Username, Role FROM Users ORDER BY Username",
+                conn))
             {
-                conn.Open();
-                string sql = "SELECT UserID, Username, Role FROM Users";
-                using (SqlDataAdapter da = new SqlDataAdapter(sql, conn))
-                {
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-                    return dt;
-                }
+                DataTable table = new DataTable();
+                adapter.Fill(table);
+                return table;
             }
         }
 
-        // Deletes a user by username
         public void DeleteUser(string username)
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "DELETE FROM Users WHERE Username=@username",
+                conn))
             {
+                cmd.Parameters.Add("@username", SqlDbType.NVarChar, 100).Value = username;
                 conn.Open();
-                string sql = "DELETE FROM Users WHERE Username=@username";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@username", username);
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.ExecuteNonQuery();
             }
         }
 
-        // Updates a user's role
         public void UpdateUserRole(string username, string newRole)
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE Users SET Role=@role WHERE Username=@username",
+                conn))
             {
+                cmd.Parameters.Add("@role", SqlDbType.NVarChar, 32).Value = NormalizeRole(newRole);
+                cmd.Parameters.Add("@username", SqlDbType.NVarChar, 100).Value = username;
                 conn.Open();
-                string sql = "UPDATE Users SET Role=@role WHERE Username=@username";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@role", newRole);
-                    cmd.Parameters.AddWithValue("@username", username);
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.ExecuteNonQuery();
             }
         }
 
-        // Updates a user's password
         public void UpdateUserPassword(string username, string newPassword)
         {
             using (SqlConnection conn = GetConnection())
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE Users SET Password=@password WHERE Username=@username",
+                conn))
             {
+                cmd.Parameters.Add("@password", SqlDbType.NVarChar, 512).Value =
+                    PasswordSecurity.HashPassword(newPassword);
+                cmd.Parameters.Add("@username", SqlDbType.NVarChar, 100).Value = username;
                 conn.Open();
-                string sql = "UPDATE Users SET Password=@password WHERE Username=@username";
-                using (SqlCommand cmd = new SqlCommand(sql, conn))
-                {
-                    cmd.Parameters.AddWithValue("@password", newPassword);
-                    cmd.Parameters.AddWithValue("@username", username);
-                    cmd.ExecuteNonQuery();
-                }
+                cmd.ExecuteNonQuery();
             }
+        }
+
+        private static string NormalizeRole(string role)
+        {
+            if (string.Equals(role, "admin", StringComparison.OrdinalIgnoreCase))
+            {
+                return "admin";
+            }
+
+            if (string.Equals(role, "superadmin", StringComparison.OrdinalIgnoreCase))
+            {
+                return "superadmin";
+            }
+
+            return "user";
         }
     }
 }
